@@ -3,9 +3,9 @@
 public sealed class ProxyRoute {
     public Guid Id { get; private set; } = Guid.NewGuid();
 
-    public string RouteId { get; private set; } = default!;       // ej: apicertificado_all
-    public string ClusterId { get; private set; } = default!;     // ej: apicertificado_cluster
-    public string PathMatch { get; private set; } = default!;     // ej: /apicertificado/{**catch-all}
+    public string RouteId { get; private set; } = default!;       // ej: sample_api_all
+    public string ClusterId { get; private set; } = default!;     // ej: sample_api_cluster
+    public string PathMatch { get; private set; } = default!;     // ej: /sample-api/{**catch-all}
 
     public string? AuthorizationPolicy { get; private set; }      // ej: ProxyPolicy / AdminOnly
     public bool IsActive { get; private set; } = true;

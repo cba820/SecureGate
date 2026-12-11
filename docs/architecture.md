@@ -80,7 +80,7 @@ Key points:
 
 1. **Migrations**: `DatabaseMigrator.MigrateAsync` applies EF Core migrations **only in the `Development` environment**. When the provider is SQLite it first creates the folder of the database file (for example `./data/`). Failures are logged and startup continues.
 2. **Identity seed** (`IdentitySeed`): creates the roles `gateway_user` and `admin` if they do not exist, and a bootstrap admin user from the `Seed:Admin` configuration section (defaults: `admin` / `admin@local` / `Pass_1234`) with both roles.
-3. **Proxy config seed** (`ProxyConfigSeeder`): if the `ProxyConfigs` table is empty, inserts an active config with `Version = 1` holding one sample route (`apicertificado_all`, path `/apicertificado/{**catch-all}`, policy `ProxyPolicy`, transform `PathPattern: /{**catch-all}`) and one cluster (`apicertificado_cluster`) with one destination.
+3. **Proxy config seed** (`ProxyConfigSeeder`): if the `ProxyConfigs` table is empty, inserts an active config with `Version = 1` holding one sample route (`sample_api_all`, path `/sample-api/{**catch-all}`, policy `ProxyPolicy`, transform `PathPattern: /{**catch-all}`) and one cluster (`sample_api_cluster`) with one destination.
 
 Outside `Development` the schema must already exist (see [Getting started](../README.md#database-and-migrations)); otherwise the Identity seed fails and the host does not start.
 
@@ -198,7 +198,7 @@ Behavior:
 
 These are current behaviors of the code, documented so they are not mistaken for features:
 
-- **File and database providers overlap.** `reverseproxy.json` and the database seed both define `apicertificado_all` / `apicertificado_cluster`. YARP validates the union of both providers, so when the database snapshot is applied it is rejected with `Duplicate route 'apicertificado_all'` and the previous (file-based) configuration stays in effect. Use distinct IDs in each source, or keep only one source, for database-driven routes to take effect.
+- **File and database providers overlap.** `reverseproxy.json` and the database seed both define `sample_api_all` / `sample_api_cluster`. YARP validates the union of both providers, so when the database snapshot is applied it is rejected with `Duplicate route 'sample_api_all'` and the previous (file-based) configuration stays in effect. Use distinct IDs in each source, or keep only one source, for database-driven routes to take effect.
 - **Admin edits do not bump the version.** The route/cluster/destination endpoints modify the highest-version active config in place without changing `Version`, so `DbProxyConfigProvider` does not pick them up until the active version changes (for example after a restart or when a config with a different version becomes active). `ProxyConfigRoot.PublishNewVersion()` exists in the domain but no endpoint calls it yet.
 - **`set-active` does not activate the target.** `POST /admin/proxy-config/{id}/set-active` deactivates the currently active config when it is a different one, but there is no `Activate()` on the domain entity, so an inactive target stays inactive.
 - **Migrations are SQLite-specific.** The committed migration (`Gateway.Infrastructure/Migrations/20260224182109_InitialMigrations`) was generated with the SQLite provider (`TEXT`/`INTEGER` column types). The PostgreSQL provider is wired in, but running against PostgreSQL needs a PostgreSQL-generated migration set.

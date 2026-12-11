@@ -172,7 +172,7 @@ Both profiles set `ASPNETCORE_ENVIRONMENT=Development`, so on the first start th
 
 1. creates `Gateway.Api/data/gateway.db` (SQLite) and applies the EF Core migrations,
 2. seeds the roles `admin` and `gateway_user` and the bootstrap admin user,
-3. seeds a sample proxy config (route `/apicertificado/{**catch-all}`).
+3. seeds a sample proxy config (route `/sample-api/{**catch-all}`).
 
 Open `https://localhost:7189/swagger` (or `http://localhost:5254/swagger`) and try:
 
@@ -280,15 +280,15 @@ To start from a clean local database, stop the API and delete `Gateway.Api/data/
 {
   "ReverseProxy": {
     "Routes": {
-      "apicertificado_all": {
-        "ClusterId": "apicertificado_cluster",
-        "Match": { "Path": "/apicertificado/{**catch-all}" },
+      "sample_api_all": {
+        "ClusterId": "sample_api_cluster",
+        "Match": { "Path": "/sample-api/{**catch-all}" },
         "AuthorizationPolicy": "ProxyPolicy",
         "Transforms": [ { "PathPattern": "/{**catch-all}" } ]
       }
     },
     "Clusters": {
-      "apicertificado_cluster": {
+      "sample_api_cluster": {
         "Destinations": {
           "d1": { "Address": "http://<downstream-host>:<port>/" }
         }
@@ -333,7 +333,7 @@ Summary below; request/response bodies, status codes and examples are in **[docs
 | DELETE | `/admin/proxy-config/clusters/{clusterId}` | `AdminOnly` |
 | GET, POST | `/admin/proxy-config/clusters/{clusterId}/destinations` | `AdminOnly` |
 | DELETE | `/admin/proxy-config/clusters/{clusterId}/destinations/{destinationId}` | `AdminOnly` |
-| any | proxied routes (e.g. `/apicertificado/{**catch-all}`) | Route policy |
+| any | proxied routes (e.g. `/sample-api/{**catch-all}`) | Route policy |
 
 Example: create a user and give it the `gateway_user` role.
 

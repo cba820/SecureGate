@@ -157,9 +157,9 @@ Example `GET /admin/proxy-config/active` (seeded config, ids shortened):
   "routes": [
     {
       "id": "0e386ce8-...",
-      "routeId": "apicertificado_all",
-      "clusterId": "apicertificado_cluster",
-      "pathMatch": "/apicertificado/{**catch-all}",
+      "routeId": "sample_api_all",
+      "clusterId": "sample_api_cluster",
+      "pathMatch": "/sample-api/{**catch-all}",
       "authorizationPolicy": "ProxyPolicy",
       "isActive": true,
       "transforms": [ { "id": "d6c86e73-...", "key": "PathPattern", "value": "/{**catch-all}" } ]
@@ -169,7 +169,7 @@ Example `GET /admin/proxy-config/active` (seeded config, ids shortened):
     {
       "id": "170006af-...",
       "proxyConfigId": "dbbecde9-...",
-      "clusterId": "apicertificado_cluster",
+      "clusterId": "sample_api_cluster",
       "isActive": true,
       "destinations": [ { "id": "d06fb508-...", "destinationId": "d1", "address": "http://<downstream-host>:<port>/", "isActive": true } ]
     }
@@ -226,8 +226,8 @@ TOKEN=$(curl -s -X POST http://localhost:5254/auth/token \
   -H "Content-Type: application/json" \
   -d '{"username":"admin","password":"Pass_1234"}' | jq -r .accessToken)
 
-# /apicertificado/ping is rewritten to /ping by the PathPattern transform
-curl -i http://localhost:5254/apicertificado/ping -H "Authorization: Bearer $TOKEN"
+# /sample-api/ping is rewritten to /ping by the PathPattern transform
+curl -i http://localhost:5254/sample-api/ping -H "Authorization: Bearer $TOKEN"
 ```
 
 - Without a token: `401`.

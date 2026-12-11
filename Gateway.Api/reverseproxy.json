@@ -2,10 +2,10 @@
 {
   "ReverseProxy": {
     "Routes": {
-      "apicertificado_all": {
-        "ClusterId": "apicertificado_cluster",
+      "sample_api_all": {
+        "ClusterId": "sample_api_cluster",
         "Match": {
-          "Path": "/apicertificado/{**catch-all}"
+          "Path": "/sample-api/{**catch-all}"
         },
         "AuthorizationPolicy": "ProxyPolicy",
         "Transforms": [
@@ -14,10 +14,10 @@
       }
     },
     "Clusters": {
-      "apicertificado_cluster": {
+      "sample_api_cluster": {
         "Destinations": {
           "d1": {
-            "Address": "http://172.20.1.21:9533/"
+            "Address": "http://localhost:5100/"
           }
         }
       }

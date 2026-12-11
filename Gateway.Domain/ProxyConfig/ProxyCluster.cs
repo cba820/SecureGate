@@ -4,7 +4,7 @@ public sealed class ProxyCluster {
     public Guid Id { get; private set; } = Guid.NewGuid();
     public Guid ProxyConfigId { get; private set; }
 
-    public string ClusterId { get; private set; } = default!; // ej: apicertificado_cluster
+    public string ClusterId { get; private set; } = default!; // ej: sample_api_cluster
     public bool IsActive { get; private set; } = true;
 
     private readonly List<ProxyDestination> _destinations = new();

@@ -137,7 +137,7 @@ public sealed class GatewayApiTests : IClassFixture<GatewayApiFactory> {
     public async Task ProxiedRoute_WithoutToken_Returns401() {
         using var client = _factory.CreateClient();
 
-        var response = await client.GetAsync("/apicertificado/anything");
+        var response = await client.GetAsync("/sample-api/anything");
 
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }

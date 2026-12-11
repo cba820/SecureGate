@@ -21,21 +21,21 @@ namespace Gateway.Infrastructure.ProxyConfig {
                     return;
                 }
 
-                logger.LogInformation("Seeding default proxy config (apicertificado)...");
+                logger.LogInformation("Seeding default proxy config (sample-api)...");
 
                 var root = new ProxyConfigRoot(version: 1, isActive: true);
 
                 var route = new ProxyRoute(
-                    routeId: "apicertificado_all",
-                    clusterId: "apicertificado_cluster",
-                    pathMatch: "/apicertificado/{**catch-all}",
+                    routeId: "sample_api_all",
+                    clusterId: "sample_api_cluster",
+                    pathMatch: "/sample-api/{**catch-all}",
                     authorizationPolicy: "ProxyPolicy"
                 );
 
                 route.AddTransform(new RouteTransform("PathPattern", "/{**catch-all}"));
 
-                var cluster = new ProxyCluster("apicertificado_cluster");
-                cluster.AddDestination(new ProxyDestination("d1", "http://172.20.1.21:9533/"));
+                var cluster = new ProxyCluster("sample_api_cluster");
+                cluster.AddDestination(new ProxyDestination("d1", "http://localhost:5100/"));
 
                 root.AddRoute(route);
                 root.AddCluster(cluster);
