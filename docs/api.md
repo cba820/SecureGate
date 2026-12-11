@@ -142,9 +142,9 @@ Base path `/admin/proxy-config`. All endpoints require `AdminOnly`. The **active
 | GET | `/admin/proxy-config/{id}` | | `200` full config | `404` |
 | POST | `/admin/proxy-config` | `{ "version": 1, "isActive": true }` (both optional) | `201 { "id", "version", "isActive" }` + `Location` header | |
 | POST | `/admin/proxy-config/{id}/deactivate` | | `200 { "message", "id", "isActive": false }` | `404` |
-| POST | `/admin/proxy-config/{id}/set-active` | | `200 { "message", "activeId" }` | `404` |
+| POST | `/admin/proxy-config/{id}/set-active` | | `200 { "message", "activeId", "version" }` | `404` |
 
-`set-active` deactivates the currently active config if it is a different one; it does not activate an inactive target (see [Known limitations](architecture.md#known-limitations)).
+`set-active` deactivates every other active config and activates the target with a `version` higher than any existing config, so the gateway detects the switch on its next poll. Calling it on the config that is already active is a no-op.
 
 Example `GET /admin/proxy-config/active` (seeded config, ids shortened):
 
@@ -184,8 +184,8 @@ Base path `/admin/proxy-config/routes`. All endpoints require `AdminOnly` and op
 | Method | Path | Body | Success | Errors |
 |---|---|---|---|---|
 | GET | `/admin/proxy-config/routes` | | `200` active routes of the active config | `404` no active config |
-| POST | `/admin/proxy-config/routes` | `AddRouteRequest` | `200 { "message", "routeId", "clusterId" }` | `400` cluster missing or inactive, `404` |
-| DELETE | `/admin/proxy-config/routes/{routeId}` | | `200 { "message", "routeId" }` (soft disable) | `404` |
+| POST | `/admin/proxy-config/routes` | `AddRouteRequest` | `200 { "message", "routeId", "clusterId", "version" }` | `400` cluster missing or inactive, `409` route ID already active or defined in `reverseproxy.json`, `404` |
+| DELETE | `/admin/proxy-config/routes/{routeId}` | | `200 { "message", "routeId", "version" }` (soft disable) | `404` |
 
 ```json
 // AddRouteRequest
@@ -209,13 +209,13 @@ Base path `/admin/proxy-config/clusters`. All endpoints require `AdminOnly` and 
 | Method | Path | Body | Success | Errors |
 |---|---|---|---|---|
 | GET | `/admin/proxy-config/clusters` | | `200` active clusters with their destinations | `404` |
-| POST | `/admin/proxy-config/clusters` | `{ "clusterId": "orders_cluster" }` | `200 { "message", "clusterId" }` | `409` exists, `404` |
-| DELETE | `/admin/proxy-config/clusters/{clusterId}` | | `200 { "message", "clusterId" }` (soft disable) | `404` |
+| POST | `/admin/proxy-config/clusters` | `{ "clusterId": "orders_cluster" }` | `200 { "message", "clusterId", "version" }` | `409` exists or defined in `reverseproxy.json`, `404` |
+| DELETE | `/admin/proxy-config/clusters/{clusterId}` | | `200 { "message", "clusterId", "version" }` (soft disable) | `409` still used by active routes, `404` |
 | GET | `/admin/proxy-config/clusters/{clusterId}/destinations` | | `200` active destinations | `404` cluster missing or inactive |
-| POST | `/admin/proxy-config/clusters/{clusterId}/destinations` | `{ "destinationId": "d1", "address": "http://orders:8080/" }` | `200 { "message", "clusterId", "destinationId", "address" }` | `409` exists, `404` |
-| DELETE | `/admin/proxy-config/clusters/{clusterId}/destinations/{destinationId}` | | `200 { "message", "clusterId", "destinationId" }` (soft disable) | `404` |
+| POST | `/admin/proxy-config/clusters/{clusterId}/destinations` | `{ "destinationId": "d1", "address": "http://orders:8080/" }` | `200 { "message", "clusterId", "destinationId", "address", "version" }` | `409` exists, `404` |
+| DELETE | `/admin/proxy-config/clusters/{clusterId}/destinations/{destinationId}` | | `200 { "message", "clusterId", "destinationId", "version" }` (soft disable) | `404` |
 
-Typical order to add a new downstream: create the cluster, add one or more destinations, then add the route that points to the cluster. Changes are persisted immediately but are only loaded by the gateway when the active config version changes (see [Dynamic proxy configuration](architecture.md#dynamic-proxy-configuration)).
+Typical order to add a new downstream: create the cluster, add one or more destinations, then add the route that points to the cluster. Every change increments the active config `version` (returned in the response), and the gateway applies it within `ProxyConfigProvider:PollInterval` (10 seconds by default) without a restart (see [Dynamic proxy configuration](architecture.md#dynamic-proxy-configuration)).
 
 ## Proxied traffic
 

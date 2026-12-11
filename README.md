@@ -274,21 +274,21 @@ To start from a clean local database, stop the API and delete `Gateway.Api/data/
 | `Logging:LogLevel:*` | `Information` / `Warning` | Standard ASP.NET Core logging levels |
 | `AllowedHosts` | `*` | Standard host filtering |
 
-`reverseproxy.json` holds a standard YARP `ReverseProxy` section (loaded with reload-on-change). Its shape, with the destination address replaced by a placeholder:
+`reverseproxy.json` holds a standard YARP `ReverseProxy` section (loaded with reload-on-change) for **static** routes that should not be managed through the admin API. It ships empty: the sample route (`/sample-api`) is seeded in the database, where it can be edited live. A static route looks like this:
 
 ```json
 {
   "ReverseProxy": {
     "Routes": {
-      "sample_api_all": {
-        "ClusterId": "sample_api_cluster",
-        "Match": { "Path": "/sample-api/{**catch-all}" },
+      "health_static": {
+        "ClusterId": "health_cluster",
+        "Match": { "Path": "/static-health/{**catch-all}" },
         "AuthorizationPolicy": "ProxyPolicy",
         "Transforms": [ { "PathPattern": "/{**catch-all}" } ]
       }
     },
     "Clusters": {
-      "sample_api_cluster": {
+      "health_cluster": {
         "Destinations": {
           "d1": { "Address": "http://<downstream-host>:<port>/" }
         }
@@ -297,6 +297,8 @@ To start from a clean local database, stop the API and delete `Gateway.Api/data/
   }
 }
 ```
+
+Route and cluster IDs must not repeat between this file and the database: YARP validates both sources together. The admin API rejects (409) IDs that already exist in the file.
 
 ### Gateway.AdminUI
 
@@ -353,12 +355,14 @@ curl -i -X POST "http://localhost:5254/_admin/users/$USER_ID/roles/gateway_user"
 
 `DbProxyConfigProvider` (in `Gateway.Infrastructure/Yarp`) implements YARP's `IProxyConfigProvider` and runs as a hosted service:
 
-1. On startup it loads the **active** proxy config (highest `Version` with `IsActive = true`, including routes, transforms, clusters and destinations) through `IProxyConfigStore`.
+1. Before the host starts serving requests (in the hosted service's `StartAsync`) it loads the **active** proxy config (highest `Version` with `IsActive = true`, including routes, transforms, clusters and destinations) through `IProxyConfigStore`.
 2. `YarpConfigMapper` converts it to YARP `RouteConfig`/`ClusterConfig` objects, skipping disabled routes, clusters and destinations. Transforms are stored as generic key/value pairs, so any YARP transform can be persisted.
 3. The new snapshot replaces the previous one and the previous snapshot's change token is signalled, so YARP applies it without a restart.
 4. Every `ProxyConfigProvider:PollInterval` (default 10 seconds) it reads only the active version number and reloads when it differs from the loaded one.
 
-The static `reverseproxy.json` provider is registered as well; YARP combines both sources. Route and cluster IDs must be unique across them, and admin edits currently do not bump the version. Both points are explained in [Known limitations](docs/architecture.md#known-limitations).
+Every admin change (adding or disabling a route, cluster or destination) increments the active config's `Version` in the same transaction, so it is applied **within one poll interval, without a restart**. `set-active` activates the target config with a version higher than any existing one, so switching configs is detected the same way.
+
+The static `reverseproxy.json` provider is registered as well, and YARP validates both sources as a whole. To keep the database snapshot valid, the admin API returns `409 Conflict` for a route or cluster ID that already exists in `reverseproxy.json`, for a duplicate active route ID, and when disabling a cluster that active routes still use.
 
 ## Transaction auditing
 
@@ -406,9 +410,12 @@ dotnet test Gateway.API.sln -c Release \
 | `Auth/JwtTokenServiceTests` | Claims (`sub`, `jti`, `iat`, roles), issuer/audience, expiry, signature validation with the right and a wrong key |
 | `Specifications/ProxyConfigSpecificationTests` | `ActiveProxyConfigSpec` and `ProxyConfigByIdSpec` evaluated against in-memory lists |
 | `Yarp/YarpConfigMapperTests` | Mapping of domain routes, transforms, clusters and destinations to YARP config, including disabled items |
-| `Yarp/DbProxyConfigProviderTests` | Initial load, change-token signalling, reload on version change, no reload when the version is unchanged |
+| `Yarp/DbProxyConfigProviderTests` | Initial load completed inside `StartAsync`, recovery when the database is not available at startup, change-token signalling, reload on version change, no reload when the version is unchanged |
+| `Domain/ProxyConfigRootTests` | Version publishing, activation with an explicit version and its guard, deactivation |
 | `Observability/TransactionLoggingMiddlewareTests` | Persisted fields, request/correlation ids, query masking, error codes, exception handling, fail-safe persistence |
 | `Integration/GatewayApiTests` | `WebApplicationFactory<Program>` on a temporary SQLite file: health, token issuance (valid and invalid credentials), `/auth/me`, 401 on protected admin and proxy endpoints, admin login and role listing |
+| `Integration/ProxyRoutesAdminTests` | Database routes served next to a static file route; cluster → destination → route added through the admin API and served without a restart, then disabled; version bump on every change; 409 for IDs that collide with `reverseproxy.json`, duplicate route IDs and clusters still in use |
+| `Integration/ProxyConfigSwitchTests` | `set-active` activates an inactive config with a higher version, YARP follows the switch and switching back restores the routes |
 
 CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) builds in Release and runs the tests on every push and pull request to `main`, publishing the TRX results and Cobertura coverage as a build artifact.
 
@@ -416,8 +423,8 @@ CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) builds in Release and 
 
 Planned work, not implemented yet:
 
-- [ ] "Publish" endpoint that bumps the proxy config version so admin edits are applied live
-- [ ] Single source of truth for routes (or namespaced IDs) between `reverseproxy.json` and the database
+- [x] Admin edits applied live (each change bumps the active config version)
+- [x] Route and cluster IDs validated against `reverseproxy.json` so both sources can coexist
 - [ ] Proxy routes/clusters pages in the admin console
 - [ ] PostgreSQL-specific migrations
 - [ ] Refresh tokens and token revocation

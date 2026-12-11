@@ -100,7 +100,7 @@ sequenceDiagram
     participant H as DbProxyConfigProvider
     participant S as IProxyConfigStore (EF Core)
     participant Y as YARP
-    H->>S: GetActiveAsync() on start
+    H->>S: GetActiveAsync() in StartAsync, before requests are served
     S-->>H: highest-version active ProxyConfigRoot
     H->>H: YarpConfigMapper.Map(root)
     H->>Y: swap snapshot + signal change token
@@ -118,7 +118,10 @@ sequenceDiagram
 
 - The **active config** is the row with `IsActive = true` and the highest `Version`.
 - `YarpConfigMapper` keeps only active routes, active clusters and active destinations. Each `RouteTransform` (`Key`/`Value`) becomes one YARP transform dictionary, so any YARP transform can be stored without changing the schema. Destination IDs are matched case-insensitively.
-- Change detection compares **only the version number**, which keeps polling cheap (one scalar query per interval).
+- Change detection compares **only the version number**, which keeps polling cheap (one scalar query per interval). Every write through the admin API therefore bumps the version: route, cluster and destination changes call `ProxyConfigRoot.PublishNewVersion()`, and `set-active` calls `ActivateAsVersion(max + 1)` so a switch to another config is never mistaken for "no change".
+- The initial load runs in `StartAsync`, which the host awaits before Kestrel accepts requests, so database routes exist from the first request. If the database is unreachable at that moment the error is logged and the polling loop retries.
+- YARP validates the routes and clusters of **both providers together**; a duplicated ID would make it reject the whole database snapshot. `reverseproxy.json` therefore ships empty, and the admin API rejects IDs present in the file, duplicate active route IDs, and disabling a cluster that active routes still reference.
+- Proxy entities get their `Guid` key in the domain constructor, so their EF Core configuration marks the key as `ValueGeneratedNever()`. Otherwise EF Core would treat a new child entity added to a tracked collection as an existing row and issue an `UPDATE` that affects no rows.
 
 ## Data model
 
@@ -198,9 +201,8 @@ Behavior:
 
 These are current behaviors of the code, documented so they are not mistaken for features:
 
-- **File and database providers overlap.** `reverseproxy.json` and the database seed both define `sample_api_all` / `sample_api_cluster`. YARP validates the union of both providers, so when the database snapshot is applied it is rejected with `Duplicate route 'sample_api_all'` and the previous (file-based) configuration stays in effect. Use distinct IDs in each source, or keep only one source, for database-driven routes to take effect.
-- **Admin edits do not bump the version.** The route/cluster/destination endpoints modify the highest-version active config in place without changing `Version`, so `DbProxyConfigProvider` does not pick them up until the active version changes (for example after a restart or when a config with a different version becomes active). `ProxyConfigRoot.PublishNewVersion()` exists in the domain but no endpoint calls it yet.
-- **`set-active` does not activate the target.** `POST /admin/proxy-config/{id}/set-active` deactivates the currently active config when it is a different one, but there is no `Activate()` on the domain entity, so an inactive target stays inactive.
+- **Hand edits to `reverseproxy.json` are not validated against the database.** The admin API prevents ID collisions, but if the file is edited to reuse a route or cluster ID that exists in the database, YARP rejects the next database snapshot and keeps the previous one (the rejection is logged by YARP).
+- **Deactivating the only active config keeps the last snapshot.** When no config is active, `DbProxyConfigProvider` logs a warning and leaves the previously loaded routes in place instead of clearing them. Activate an empty config with `set-active` to remove all database routes.
 - **Migrations are SQLite-specific.** The committed migration (`Gateway.Infrastructure/Migrations/20260224182109_InitialMigrations`) was generated with the SQLite provider (`TEXT`/`INTEGER` column types). The PostgreSQL provider is wired in, but running against PostgreSQL needs a PostgreSQL-generated migration set.
 - **`/auth/me` returns `subject: null`** for tokens issued by `/auth/token`: the JWT handler maps the `sub` claim to `ClaimTypes.NameIdentifier` and the token has no name claim, so neither lookup in the endpoint matches. Roles are returned correctly.
 
