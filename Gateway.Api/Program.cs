@@ -66,7 +66,7 @@ app.MapControllers();
 using (var scope = app.Services.CreateScope()) {
     var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
     var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
-    await IdentitySeed.SeedAsync(userManager, roleManager);
+    await IdentitySeed.SeedAsync(userManager, roleManager, app.Configuration);
     await ProxyConfigSeeder.SeedDefaultProxyConfigAsync(
     app.Services,
     logger,
