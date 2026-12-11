@@ -7,6 +7,9 @@ namespace Gateway.Infrastructure.Database.Configurations {
         public void Configure(EntityTypeBuilder<ProxyConfigRoot> b) {
             b.ToTable("ProxyConfigs");
             b.HasKey(x => x.Id);
+            // El Id se genera en el dominio (Guid.NewGuid()); sin esto EF trata a una entidad hija nueva
+            // agregada a una colección como existente y hace un UPDATE que no afecta filas.
+            b.Property(x => x.Id).ValueGeneratedNever();
 
             b.Property(x => x.Version).IsRequired();
             b.Property(x => x.IsActive).IsRequired();

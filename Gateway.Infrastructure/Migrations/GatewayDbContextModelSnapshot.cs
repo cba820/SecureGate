@@ -130,7 +130,6 @@ namespace Gateway.Infrastructure.Migrations
             modelBuilder.Entity("Gateway.Domain.ProxyConfig.ProxyCluster", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
                     b.Property<string>("ClusterId")
@@ -156,7 +155,6 @@ namespace Gateway.Infrastructure.Migrations
             modelBuilder.Entity("Gateway.Domain.ProxyConfig.ProxyConfigRoot", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
                     b.Property<DateTimeOffset>("CreatedAt")
@@ -176,7 +174,6 @@ namespace Gateway.Infrastructure.Migrations
             modelBuilder.Entity("Gateway.Domain.ProxyConfig.ProxyDestination", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Address")
@@ -205,7 +202,6 @@ namespace Gateway.Infrastructure.Migrations
             modelBuilder.Entity("Gateway.Domain.ProxyConfig.ProxyRoute", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
                     b.Property<string>("AuthorizationPolicy")
@@ -245,7 +241,6 @@ namespace Gateway.Infrastructure.Migrations
             modelBuilder.Entity("Gateway.Domain.ProxyConfig.RouteTransform", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Key")

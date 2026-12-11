@@ -7,6 +7,9 @@ namespace Gateway.Infrastructure.Database.Configurations {
         public void Configure(EntityTypeBuilder<RouteTransform> b) {
             b.ToTable("RouteTransforms");
             b.HasKey(x => x.Id);
+            // El Id se genera en el dominio (Guid.NewGuid()); sin esto EF trata a una entidad hija nueva
+            // agregada a una colección como existente y hace un UPDATE que no afecta filas.
+            b.Property(x => x.Id).ValueGeneratedNever();
 
             b.Property(x => x.Key).IsRequired().HasMaxLength(100);
             b.Property(x => x.Value).IsRequired().HasMaxLength(2000);
