@@ -1,4 +1,5 @@
 ﻿using Gateway.Api.Admin.Dtos;
+using Gateway.Api.Proxy;
 using Gateway.Application.Admin.Specifications;
 using Gateway.Domain.ProxyConfig;
 using Gateway.Infrastructure.Database.Repositories;
@@ -12,8 +13,12 @@ namespace Gateway.Api.Controllers.Admin;
 [Authorize(Policy = "AdminOnly")]
 public sealed class ProxyRoutesAdminController : ControllerBase {
     private readonly IUnitOfWork _uow;
+    private readonly IConfiguration _config;
 
-    public ProxyRoutesAdminController(IUnitOfWork uow) => _uow = uow;
+    public ProxyRoutesAdminController(IUnitOfWork uow, IConfiguration config) {
+        _uow = uow;
+        _config = config;
+    }
 
     [HttpGet]
     public async Task<ActionResult> ListActiveConfigRoutes(CancellationToken ct) {
@@ -34,6 +39,14 @@ public sealed class ProxyRoutesAdminController : ControllerBase {
         if (!clusterExists)
             return BadRequest($"Cluster '{req.ClusterId}' does not exist (or is inactive) in the active config.");
 
+        // YARP compara los IDs sin distinguir mayúsculas: un duplicado invalidaría toda la config.
+        // Las rutas deshabilitadas no llegan a YARP, así que su ID se puede reutilizar.
+        if (cfg.Routes.Any(r => r.IsActive && string.Equals(r.RouteId, req.RouteId, StringComparison.OrdinalIgnoreCase)))
+            return Conflict($"Route '{req.RouteId}' already exists in the active config.");
+
+        if (FileProxyConfig.HasRoute(_config, req.RouteId))
+            return Conflict($"Route '{req.RouteId}' is already defined in reverseproxy.json; use a different RouteId.");
+
         var route = new ProxyRoute(req.RouteId, req.ClusterId, req.PathMatch, req.AuthorizationPolicy);
 
         if (req.Transforms is not null) {
@@ -42,9 +55,10 @@ public sealed class ProxyRoutesAdminController : ControllerBase {
         }
 
         cfg.AddRoute(route);
+        cfg.PublishNewVersion();
         await _uow.SaveChangesAsync(ct);
 
-        return Ok(new { Message = "Route added.", route.RouteId, route.ClusterId });
+        return Ok(new { Message = "Route added.", route.RouteId, route.ClusterId, cfg.Version });
     }
 
     [HttpDelete("{routeId}")]
@@ -56,8 +70,9 @@ public sealed class ProxyRoutesAdminController : ControllerBase {
         if (route is null) return NotFound($"Route '{routeId}' not found.");
 
         route.Disable();
+        cfg.PublishNewVersion();
         await _uow.SaveChangesAsync(ct);
 
-        return Ok(new { Message = "Route disabled.", routeId });
+        return Ok(new { Message = "Route disabled.", routeId, cfg.Version });
     }
 }

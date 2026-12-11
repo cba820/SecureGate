@@ -26,9 +26,24 @@ public sealed class DbProxyConfigProvider : BackgroundService, IProxyConfigProvi
 
     public IProxyConfig GetConfig() => _current;
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken) {
-        await TryReloadAsync(stoppingToken);
+    /// <summary>
+    /// Carga la configuración activa antes de que el host empiece a atender requests,
+    /// para que las rutas de la base de datos existan desde el primer request y no
+    /// después de una carrera con el loop de polling.
+    /// </summary>
+    public override async Task StartAsync(CancellationToken cancellationToken) {
+        try {
+            await TryReloadAsync(cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException) {
+            // Una base de datos caída al arrancar no debe tumbar el gateway: el polling reintenta.
+            _logger.LogError(ex, "Initial proxy config load from DB failed; polling will retry.");
+        }
 
+        await base.StartAsync(cancellationToken);
+    }
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken) {
         while (!stoppingToken.IsCancellationRequested) {
             try {
                 await Task.Delay(_options.PollInterval, stoppingToken);

@@ -1,26 +1,12 @@
 // reverseproxy.json
+// Rutas y clusters estáticos de YARP. Se cargan junto con la configuración dinámica
+// guardada en la base de datos (DbProxyConfigProvider), y YARP valida ambas como un todo:
+// un RouteId o ClusterId no puede estar en los dos lugares. Las rutas administrables
+// (incluida la de ejemplo /sample-api) viven en la base de datos; agrega aquí solo
+// rutas fijas que no deban cambiarse desde la API de administración.
 {
   "ReverseProxy": {
-    "Routes": {
-      "sample_api_all": {
-        "ClusterId": "sample_api_cluster",
-        "Match": {
-          "Path": "/sample-api/{**catch-all}"
-        },
-        "AuthorizationPolicy": "ProxyPolicy",
-        "Transforms": [
-          { "PathPattern": "/{**catch-all}" }
-        ]
-      }
-    },
-    "Clusters": {
-      "sample_api_cluster": {
-        "Destinations": {
-          "d1": {
-            "Address": "http://localhost:5100/"
-          }
-        }
-      }
-    }
+    "Routes": {},
+    "Clusters": {}
   }
 }

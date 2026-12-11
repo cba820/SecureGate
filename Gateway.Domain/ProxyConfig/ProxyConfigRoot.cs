@@ -29,8 +29,25 @@ public sealed class ProxyConfigRoot {
     public void AddRoute(ProxyRoute route) => _routes.Add(route);
     public void AddCluster(ProxyCluster cluster) => _clusters.Add(cluster);
 
+    /// <summary>
+    /// Publica los cambios hechos sobre esta configuración subiendo la versión,
+    /// para que el proveedor de YARP detecte el cambio y la recargue.
+    /// </summary>
     public void PublishNewVersion() {
         Version++;
+        IsActive = true;
+    }
+
+    /// <summary>
+    /// Activa esta configuración con una versión explícita. Al cambiar de configuración
+    /// activa la versión debe ser mayor que todas las existentes; si no, el proveedor
+    /// (que solo compara versiones) no notaría el cambio.
+    /// </summary>
+    public void ActivateAsVersion(long version) {
+        if (version < 1)
+            throw new ArgumentOutOfRangeException(nameof(version), version, "Version must be greater than zero.");
+
+        Version = version;
         IsActive = true;
     }
 

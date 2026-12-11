@@ -57,8 +57,9 @@ public sealed class ProxyConfigAdminController : ControllerBase {
     }
 
     /// <summary>
-    /// Activa una config y desactiva cualquier otra activa.
-    /// Ideal si vas a manejar versionado.
+    /// Activa una config y desactiva cualquier otra activa. La config activada recibe una
+    /// versión mayor que todas las existentes, porque el proveedor de YARP detecta los cambios
+    /// comparando solo la versión.
     /// </summary>
     [HttpPost("{id:guid}/set-active")]
     public async Task<ActionResult> SetActive(Guid id, CancellationToken ct) {
@@ -67,17 +68,17 @@ public sealed class ProxyConfigAdminController : ControllerBase {
         var target = await repo.GetByIdAsync(id, ct);
         if (target is null) return NotFound($"Proxy config '{id}' not found.");
 
-        // Nota: si tu entidad no tiene método Activate(), crea una nueva config activa en vez de activar la existente.
-        // Para mantenerlo sin cambiar Domain, hacemos: desactivar todas menos target y dejamos target tal como esté.
-        // Si target está inactiva y quieres activarla, te recomiendo agregar cfg.Activate() en Domain.
-        var active = await repo.FirstOrDefaultAsync(new ActiveProxyConfigSpec(), ct);
-        if (active is not null && active.Id != target.Id)
-            active.Deactivate();
+        var current = await repo.FirstOrDefaultAsync(new ActiveProxyConfigSpec(), ct);
+        if (current is not null && current.Id == target.Id)
+            return Ok(new { Message = "Proxy config is already active.", ActiveId = target.Id, target.Version });
 
-        // Si necesitas activar target cuando está inactiva, agrega un método Activate() en Domain y úsalo aquí.
-        // target.Activate();
+        var all = await repo.ListAsync(ct);
+        foreach (var cfg in all.Where(c => c.IsActive && c.Id != target.Id))
+            cfg.Deactivate();
+
+        target.ActivateAsVersion(all.Max(c => c.Version) + 1);
 
         await _uow.SaveChangesAsync(ct);
-        return Ok(new { Message = "Active proxy config switched.", ActiveId = target.Id });
+        return Ok(new { Message = "Active proxy config switched.", ActiveId = target.Id, target.Version });
     }
 }

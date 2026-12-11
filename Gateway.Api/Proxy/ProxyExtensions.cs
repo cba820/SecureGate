@@ -9,7 +9,7 @@ public static class ProxyExtensions {
     public static IServiceCollection AddGatewayProxy(this IServiceCollection services, IConfiguration config) {
         services
             .AddReverseProxy()
-            .LoadFromConfig(config.GetSection("ReverseProxy"));
+            .LoadFromConfig(config.GetSection(FileProxyConfig.SectionName));
 
         return services;
     }
