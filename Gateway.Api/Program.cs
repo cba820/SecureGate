@@ -75,3 +75,6 @@ using (var scope = app.Services.CreateScope()) {
 }
 
 app.Run();
+
+// Exposes the implicit Program class to integration tests (WebApplicationFactory<Program>).
+public partial class Program { }
