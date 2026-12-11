@@ -13,6 +13,8 @@ public sealed class GatewayApiFactory : WebApplicationFactory<Program> {
     public const string AdminUserName = "admin";
     public const string AdminEmail = "admin@tests.local";
     public const string AdminPassword = "Integration_Test_1";
+    public const string StaticRouteId = "static_route";
+    public const string StaticClusterId = "static_cluster";
 
     private readonly string _databaseDirectory =
         Path.Combine(Path.GetTempPath(), "securegate-tests", Guid.NewGuid().ToString("N"));
@@ -27,6 +29,16 @@ public sealed class GatewayApiFactory : WebApplicationFactory<Program> {
         builder.UseSetting("Seed:Admin:UserName", AdminUserName);
         builder.UseSetting("Seed:Admin:Email", AdminEmail);
         builder.UseSetting("Seed:Admin:Password", AdminPassword);
+
+        // A static route in the file-based YARP config, so the tests exercise it side by side
+        // with the database-backed routes (both providers are validated together by YARP).
+        builder.UseSetting($"ReverseProxy:Routes:{StaticRouteId}:ClusterId", StaticClusterId);
+        builder.UseSetting($"ReverseProxy:Routes:{StaticRouteId}:AuthorizationPolicy", "ProxyPolicy");
+        builder.UseSetting($"ReverseProxy:Routes:{StaticRouteId}:Match:Path", "/static/{**catch-all}");
+        builder.UseSetting($"ReverseProxy:Clusters:{StaticClusterId}:Destinations:d1:Address", "http://localhost:5199/");
+
+        // Poll the database often so admin changes reach YARP quickly in tests.
+        builder.UseSetting("ProxyConfigProvider:PollInterval", "00:00:00.200");
 
         builder.UseSetting("Logging:LogLevel:Default", "Warning");
         builder.UseSetting("Logging:LogLevel:Microsoft.EntityFrameworkCore", "Warning");

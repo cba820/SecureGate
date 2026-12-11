@@ -33,7 +33,7 @@ public sealed class DbProxyConfigProviderTests {
         return root;
     }
 
-    private static DbProxyConfigProvider CreateProvider(FakeProxyConfigStore store, TimeSpan pollInterval) {
+    private static DbProxyConfigProvider CreateProvider(IProxyConfigStore store, TimeSpan pollInterval) {
         var services = new ServiceCollection();
         services.AddSingleton<IProxyConfigStore>(store);
         var sp = services.BuildServiceProvider();
@@ -135,6 +135,59 @@ public sealed class DbProxyConfigProviderTests {
 
         provider.GetConfig().Routes.Should().BeEmpty();
         provider.GetConfig().Clusters.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task StartAsync_LoadsConfigBeforeReturning_SoRoutesExistOnFirstRequest() {
+        var store = new FakeProxyConfigStore { Active = Config(1, "orders") };
+        var provider = CreateProvider(store, TimeSpan.FromMinutes(1));
+
+        await provider.StartAsync(CancellationToken.None);
+        try {
+            // No waiting: the host starts serving requests right after the hosted services start.
+            provider.GetConfig().Routes.Should().ContainSingle(r => r.RouteId == "orders");
+            store.FullLoads.Should().Be(1);
+        }
+        finally {
+            await provider.StopAsync(CancellationToken.None);
+        }
+    }
+
+    [Fact]
+    public async Task StartAsync_WhenStoreFails_DoesNotThrow_AndPollingRecovers() {
+        var store = new FlakyProxyConfigStore(failuresBeforeSuccess: 1, Config(1, "orders"));
+        var provider = CreateProvider(store, TimeSpan.FromMilliseconds(30));
+
+        await provider.StartAsync(CancellationToken.None);
+        try {
+            provider.GetConfig().Routes.Should().BeEmpty();
+
+            await WaitUntilAsync(() => provider.GetConfig().Routes.Count == 1);
+            provider.GetConfig().Routes.Single().RouteId.Should().Be("orders");
+        }
+        finally {
+            await provider.StopAsync(CancellationToken.None);
+        }
+    }
+
+    /// <summary>Store that throws on the first full loads, like a database that is not up yet.</summary>
+    private sealed class FlakyProxyConfigStore : IProxyConfigStore {
+        private readonly ProxyConfigRoot _active;
+        private int _remainingFailures;
+
+        public FlakyProxyConfigStore(int failuresBeforeSuccess, ProxyConfigRoot active) {
+            _remainingFailures = failuresBeforeSuccess;
+            _active = active;
+        }
+
+        public Task<ProxyConfigRoot?> GetActiveAsync(CancellationToken ct) {
+            if (_remainingFailures-- > 0)
+                throw new InvalidOperationException("Database not available yet.");
+            return Task.FromResult<ProxyConfigRoot?>(_active);
+        }
+
+        public Task<long?> GetActiveVersionAsync(CancellationToken ct)
+            => Task.FromResult<long?>(_active.Version);
     }
 
     [Fact]
